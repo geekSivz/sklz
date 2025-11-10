@@ -14,6 +14,9 @@ const uploadRoutes = require("./routes/upload");
 const searchRoutes = require("./routes/search");
 const approvalsRoutes = require("./routes/approvals");
 const resetRoutes = require("./routes/reset");
+const lookupsRoutes = require("./routes/lookups");
+const attendanceRoutes = require("./routes/attendance");
+const timetableRoutes = require("./routes/timetable");
 
 // Initialize
 const prisma = new PrismaClient();
@@ -34,13 +37,33 @@ app.use("/upload", uploadRoutes(upload));
 app.use("/search", searchRoutes(prisma));
 app.use("/approvals", approvalsRoutes(prisma));
 app.use("/reset", resetRoutes(prisma));
+console.log("[INFO] Registering lookups routes...");
+app.use("/lookups", lookupsRoutes(prisma));
+console.log("[INFO] Lookups routes registered at /lookups");
+app.use("/attendance", attendanceRoutes(prisma));
+app.use("/timetable", timetableRoutes(prisma));
 
 // Health check
 app.get("/", (req, res) => {
   res.json({ 
     status: "OK", 
     message: "SKLZ Backend API",
-    version: "1.0.0"
+    version: "1.0.0",
+    lookupsRegistered: true,
+    timestamp: new Date().toISOString()
+  });
+});
+
+// Test endpoint to verify lookups work
+app.get("/test-lookups", (req, res) => {
+  res.json({ 
+    message: "Lookups routes should work!",
+    endpoints: [
+      "/lookups/designations",
+      "/lookups/departments", 
+      "/lookups/standards",
+      "/lookups/sections"
+    ]
   });
 });
 
@@ -66,5 +89,9 @@ app.listen(PORT, () => {
   console.log(`  - GET    http://localhost:${PORT}/settings`);
   console.log(`  - PUT    http://localhost:${PORT}/settings`);
   console.log(`  - POST   http://localhost:${PORT}/upload/logo`);
+  console.log(`  - GET    http://localhost:${PORT}/lookups/designations`);
+  console.log(`  - GET    http://localhost:${PORT}/lookups/departments`);
+  console.log(`  - GET    http://localhost:${PORT}/lookups/standards`);
+  console.log(`  - GET    http://localhost:${PORT}/lookups/sections`);
   console.log(`  - POST   http://localhost:${PORT}/reset (SUPER ADMIN ONLY - Resets all tables)`);
 });

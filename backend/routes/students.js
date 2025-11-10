@@ -7,13 +7,58 @@ module.exports = (prisma) => {
   // Get all students
   router.get("/", async (req, res) => {
     try {
+      const { userId } = req.query; // Optional: Filter by teacher's userId
+      
+      let whereCondition = {};
+      
+      // If userId is provided, filter students by teacher's assigned classes
+      if (userId) {
+        // Find staff profile linked to this userId
+        const staffProfile = await prisma.staffs.findFirst({
+          where: { userId: Number(userId) },
+          include: {
+            assignedClasses: {
+              select: {
+                standardId: true
+              }
+            }
+          }
+        });
+        
+        if (staffProfile && staffProfile.assignedClasses.length > 0) {
+          // Filter students by assigned classes
+          const assignedStandardIds = staffProfile.assignedClasses.map(ac => ac.standardId);
+          whereCondition = {
+            standardId: {
+              in: assignedStandardIds
+            }
+          };
+        } else {
+          // Staff has no assigned classes, return empty array
+          return res.json([]);
+        }
+      }
+      
       const students = await prisma.student.findMany({
+        where: whereCondition,
         include: {
           user: {
             select: {
               id: true,
               username: true,
               isActive: true
+            }
+          },
+          standard: {
+            select: {
+              id: true,
+              name: true
+            }
+          },
+          section: {
+            select: {
+              id: true,
+              name: true
             }
           }
         }
@@ -27,11 +72,17 @@ module.exports = (prisma) => {
   // Add student
   router.post("/", async (req, res) => {
     try {
-      const { name, age, className, createUserAccount, username: customUsername, password: customPassword } = req.body;
+      const { name, age, className, standardId, sectionId, createUserAccount, username: customUsername, password: customPassword } = req.body;
       
       // Create student first
       const newStudent = await prisma.student.create({
-        data: { name, age: Number(age), class: className }
+        data: { 
+          name, 
+          age: Number(age), 
+          class: className || null,
+          standardId: standardId ? Number(standardId) : null,
+          sectionId: sectionId ? Number(sectionId) : null
+        }
       });
 
       // If user account requested, create it
@@ -90,10 +141,30 @@ module.exports = (prisma) => {
   router.put("/:id", async (req, res) => {
     try {
       const id = Number(req.params.id);
-      const { name, age, className } = req.body;
+      const { name, age, className, standardId, sectionId } = req.body;
       const updated = await prisma.student.update({
         where: { id },
-        data: { name, age: Number(age), class: className }
+        data: { 
+          name, 
+          age: Number(age), 
+          class: className || null,
+          standardId: standardId ? Number(standardId) : null,
+          sectionId: sectionId ? Number(sectionId) : null
+        },
+        include: {
+          standard: {
+            select: {
+              id: true,
+              name: true
+            }
+          },
+          section: {
+            select: {
+              id: true,
+              name: true
+            }
+          }
+        }
       });
       res.json(updated);
     } catch (error) {

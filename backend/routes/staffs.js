@@ -15,6 +15,28 @@ module.exports = (prisma) => {
               username: true,
               isActive: true
             }
+          },
+          designationRef: {
+            select: {
+              id: true,
+              name: true
+            }
+          },
+          departmentRef: {
+            select: {
+              id: true,
+              name: true
+            }
+          },
+          assignedClasses: {
+            include: {
+              standard: {
+                select: {
+                  id: true,
+                  name: true
+                }
+              }
+            }
           }
         }
       });
@@ -27,11 +49,17 @@ module.exports = (prisma) => {
   // Add staff
   router.post("/", async (req, res) => {
     try {
-      const { name, designation, department, createUserAccount, username: customUsername, password: customPassword } = req.body;
+      const { name, designation, department, designationId, departmentId, createUserAccount, username: customUsername, password: customPassword } = req.body;
       
       // Create staff first
       const newStaff = await prisma.staffs.create({
-        data: { name, designation, department }
+        data: { 
+          name, 
+          designation: designation || null,
+          department: department || null,
+          designationId: designationId ? Number(designationId) : null,
+          departmentId: departmentId ? Number(departmentId) : null
+        }
       });
 
       // If user account requested, create it
@@ -90,10 +118,30 @@ module.exports = (prisma) => {
   router.put("/:id", async (req, res) => {
     try {
       const id = Number(req.params.id);
-      const { name, designation, department } = req.body;
+      const { name, designation, department, designationId, departmentId } = req.body;
       const updated = await prisma.staffs.update({
         where: { id },
-        data: { name, designation, department }
+        data: { 
+          name, 
+          designation: designation || null,
+          department: department || null,
+          designationId: designationId ? Number(designationId) : null,
+          departmentId: departmentId ? Number(departmentId) : null
+        },
+        include: {
+          designationRef: {
+            select: {
+              id: true,
+              name: true
+            }
+          },
+          departmentRef: {
+            select: {
+              id: true,
+              name: true
+            }
+          }
+        }
       });
       res.json(updated);
     } catch (error) {
@@ -125,6 +173,74 @@ module.exports = (prisma) => {
       await prisma.staffs.delete({ where: { id } });
       
       res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Assign classes to staff
+  router.post("/:id/assign-classes", async (req, res) => {
+    try {
+      const staffId = Number(req.params.id);
+      const { standardIds } = req.body; // Array of standard IDs
+      
+      // Delete existing assignments
+      await prisma.staffClassAssignment.deleteMany({
+        where: { staffId }
+      });
+      
+      // Create new assignments
+      if (standardIds && standardIds.length > 0) {
+        await prisma.staffClassAssignment.createMany({
+          data: standardIds.map(standardId => ({
+            staffId,
+            standardId: Number(standardId)
+          }))
+        });
+      }
+      
+      // Return updated staff with assignments
+      const updatedStaff = await prisma.staffs.findUnique({
+        where: { id: staffId },
+        include: {
+          assignedClasses: {
+            include: {
+              standard: {
+                select: {
+                  id: true,
+                  name: true
+                }
+              }
+            }
+          }
+        }
+      });
+      
+      res.json(updatedStaff);
+    } catch (error) {
+      console.error("Error assigning classes:", error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Get staff's assigned classes
+  router.get("/:id/assigned-classes", async (req, res) => {
+    try {
+      const staffId = Number(req.params.id);
+      
+      const assignments = await prisma.staffClassAssignment.findMany({
+        where: { staffId },
+        include: {
+          standard: {
+            select: {
+              id: true,
+              name: true
+            }
+          }
+        }
+      });
+      
+      res.json(assignments);
     } catch (error) {
       res.status(500).json({ error: error.message });
     }

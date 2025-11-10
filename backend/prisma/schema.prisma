@@ -21,21 +21,78 @@ model School {
 }
 
 model Student {
-  id       Int     @id @default(autoincrement())
-  name     String
-  age      Int
-  class    String
-  userId   Int?    @unique
-  user     User?   @relation("StudentUser", fields: [userId], references: [id])
+  id        Int      @id @default(autoincrement())
+  name      String
+  age       Int
+  class     String?  // Keep for backward compatibility
+  standardId Int?
+  standard  Standard? @relation(fields: [standardId], references: [id])
+  sectionId Int?
+  section   Section?  @relation(fields: [sectionId], references: [id])
+  userId    Int?     @unique
+  user      User?    @relation("StudentUser", fields: [userId], references: [id])
+  attendance Attendance[]
 }
 
 model Staffs {
-  id          Int     @id @default(autoincrement())
-  name        String
-  designation String
-  department  String
-  userId      Int?    @unique
-  user        User?   @relation("StaffUser", fields: [userId], references: [id])
+  id            Int          @id @default(autoincrement())
+  name          String
+  designation   String?      // Keep for backward compatibility
+  department    String?      // Keep for backward compatibility
+  designationId Int?
+  designationRef Designation? @relation(fields: [designationId], references: [id])
+  departmentId  Int?
+  departmentRef  Department?  @relation(fields: [departmentId], references: [id])
+  userId        Int?         @unique
+  user          User?        @relation("StaffUser", fields: [userId], references: [id])
+  assignedClasses StaffClassAssignment[]
+  timetableClasses Timetable[]
+}
+
+model Designation {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  staffs    Staffs[]
+}
+
+model Department {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  staffs    Staffs[]
+}
+
+model Standard {
+  id        Int       @id @default(autoincrement())
+  name      String    @unique
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  students  Student[]
+  assignedStaffs StaffClassAssignment[]
+  timetable Timetable[]
+}
+
+model StaffClassAssignment {
+  id        Int      @id @default(autoincrement())
+  staffId   Int
+  staff     Staffs   @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  standardId Int
+  standard  Standard @relation(fields: [standardId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  
+  @@unique([staffId, standardId])
+}
+
+model Section {
+  id        Int       @id @default(autoincrement())
+  name      String    @unique
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  students  Student[]
+  timetable Timetable[]
 }
 
 model User {
@@ -55,6 +112,7 @@ model User {
   requestsApproved ApprovalRequest[] @relation("RequestApprover")
   studentProfile  Student? @relation("StudentUser")
   staffProfile    Staffs?  @relation("StaffUser")
+  attendanceMarked Attendance[]
 }
 
 model ApprovalRequest {
@@ -84,4 +142,40 @@ model Settings {
   enableSearch          Boolean  @default(true)
   searchApiThreshold    Int      @default(50)
   updatedAt             DateTime @default(now())
+}
+
+model Attendance {
+  id           Int      @id @default(autoincrement())
+  studentId    Int
+  student      Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  date         DateTime // Date of attendance (stored as start of day)
+  status       String   // "present", "absent", "late", "half_day", "leave"
+  markedById   Int?     // User ID of person who marked attendance (teacher/admin)
+  markedBy     User?    @relation(fields: [markedById], references: [id])
+  notes        String?  // Optional notes (reason for absence, etc.)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  @@unique([studentId, date])
+  @@index([date])
+  @@index([studentId])
+}
+
+model Timetable {
+  id         Int       @id @default(autoincrement())
+  standardId Int
+  standard   Standard  @relation(fields: [standardId], references: [id], onDelete: Cascade)
+  sectionId  Int?
+  section    Section?  @relation(fields: [sectionId], references: [id])
+  dayOfWeek  String    // "Monday", "Tuesday", etc.
+  subject    String    // Subject name (e.g., "Mathematics", "English")
+  startTime  String    // Time in HH:MM format (e.g., "09:00")
+  endTime    String    // Time in HH:MM format (e.g., "10:00")
+  staffId    Int?      // Teacher assigned to this class
+  staff      Staffs?   @relation(fields: [staffId], references: [id])
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  
+  @@index([standardId])
+  @@index([dayOfWeek])
 }

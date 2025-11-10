@@ -186,8 +186,12 @@ async function applyApprovedChanges(prisma, request) {
         // Get the student to find the linked user
         const student = await prisma.student.findUnique({
           where: { id: request.targetId },
-          select: { userId: true }
+          select: { userId: true, name: true }
         });
+        
+        if (!student) {
+          throw new Error(`Student with ID ${request.targetId} not found`);
+        }
         
         // Update ONLY the linked user password (students don't have password field)
         if (student?.userId) {
@@ -195,8 +199,9 @@ async function applyApprovedChanges(prisma, request) {
             where: { id: student.userId },
             data: { password: studentHashedPassword }
           });
+          console.log(`✅ Password updated for student: ${student.name} (userId: ${student.userId})`);
         } else {
-          throw new Error("Student does not have a linked user account");
+          throw new Error(`Student "${student.name}" does not have a linked user account`);
         }
         break;
 
@@ -207,8 +212,12 @@ async function applyApprovedChanges(prisma, request) {
         // Get the staff to find the linked user
         const staff = await prisma.staffs.findUnique({
           where: { id: request.targetId },
-          select: { userId: true }
+          select: { userId: true, name: true }
         });
+        
+        if (!staff) {
+          throw new Error(`Staff with ID ${request.targetId} not found`);
+        }
         
         // Update ONLY the linked user password (staff don't have password field)
         if (staff?.userId) {
@@ -216,8 +225,9 @@ async function applyApprovedChanges(prisma, request) {
             where: { id: staff.userId },
             data: { password: staffHashedPassword }
           });
+          console.log(`✅ Password updated for staff: ${staff.name} (userId: ${staff.userId})`);
         } else {
-          throw new Error("Staff does not have a linked user account");
+          throw new Error(`Staff "${staff.name}" does not have a linked user account`);
         }
         break;
 
